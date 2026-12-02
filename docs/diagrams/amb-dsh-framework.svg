@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title desc">
+<title id="title">AMB 与 DeepSeek Harness：启动、MCP 查询与结果返回</title>
+<desc id="desc">AMB、SDK 调用脚本和 DSH Runtime 三个进程的启动、MCP 记忆查询与结果返回关系。</desc>
+<defs>
+  <marker id="blue" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse"><path d="M1 1 L8 5 L1 9 Z" fill="#356AA0"/></marker>
+  <marker id="green" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse"><path d="M1 1 L8 5 L1 9 Z" fill="#158271"/></marker>
+  <marker id="gray" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse"><path d="M1 1 L8 5 L1 9 Z" fill="#63758A"/></marker>
+</defs>
+<style>
+text { font-family: 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif; fill: #19344F; }
+.title { font-size: 39px; font-weight: 700; }
+.group { font-size: 27px; font-weight: 700; }
+.body { font-size: 24px; }
+.small { font-size: 21px; fill: #52697E; }
+.tiny { font-size: 19px; fill: #52697E; }
+.node { font-size: 25px; font-weight: 700; }
+.step { font-size: 22px; font-weight: 700; fill: white; }
+.edge { font-size: 21px; font-weight: 500; }
+</style>
+<rect width="1920" height="1080" fill="#FFFFFF"/>
+
+<text x="60" y="65" class="title" text-anchor="start">AMB × DeepSeek Harness</text>
+<g transform="translate(0 -40)">
+<rect x="60" y="300" width="540" height="790" rx="22" fill="#F5F9FF" stroke="#ABC3DC" stroke-width="1.6"/>
+<rect x="680" y="300" width="500" height="790" rx="22" fill="#FAF8FD" stroke="#C5B8DC" stroke-width="1.6"/>
+<rect x="1260" y="300" width="600" height="790" rx="22" fill="#F3FAF7" stroke="#ABCDBF" stroke-width="1.6"/>
+<text x="90" y="342" class="group" text-anchor="start">进程 ①｜AMB</text>
+<text x="710" y="342" class="group" text-anchor="start">进程 ②｜SDK 调用脚本</text>
+<text x="1290" y="342" class="group" text-anchor="start">进程 ③｜DSH Runtime</text>
+<rect x="100" y="150" width="460" height="110" rx="16" fill="#173B60" stroke="#173B60" stroke-width="1.6"/>
+<circle cx="133" cy="183" r="19" fill="#4D7FAF"/>
+<text x="133" y="191" class="step" text-anchor="middle">1</text>
+<text x="330" y="191" class="node" text-anchor="middle" style="fill:#FFFFFF">启动实验</text>
+<text x="330" y="233" class="body" text-anchor="middle" style="fill:#FFFFFF">scripts/run_dsh.sh</text>
+<rect x="1300" y="150" width="440" height="110" rx="16" fill="#FFF7E8" stroke="#D7B77F" stroke-width="1.6"/>
+<text x="1520" y="190" class="node" text-anchor="middle">远端模型 API</text>
+<text x="1520" y="233" class="small" text-anchor="middle">模型推理 · 生成回答或工具调用请求</text>
+<rect x="100" y="380" width="460" height="110" rx="16" fill="#FFFFFF" stroke="#91AED0" stroke-width="1.6"/>
+<circle cx="133" cy="413" r="19" fill="#356AA0"/>
+<text x="133" y="421" class="step" text-anchor="middle">2</text>
+<text x="330" y="419" class="node" text-anchor="middle">Runner</text>
+<text x="330" y="461" class="small" text-anchor="middle">调用 Dataset，读取历史材料与问题</text>
+<rect x="100" y="550" width="210" height="130" rx="16" fill="#FFFFFF" stroke="#91AED0" stroke-width="1.6"/>
+<circle cx="129" cy="581" r="19" fill="#356AA0"/>
+<text x="129" y="589" class="step" text-anchor="middle">3</text>
+<text x="205" y="624" class="small" text-anchor="middle" style="fill:#173B60">MemoryProvider</text>
+<text x="205" y="657" class="small" text-anchor="middle">保存历史材料</text>
+<rect x="350" y="550" width="210" height="130" rx="16" fill="#FFFFFF" stroke="#91AED0" stroke-width="1.6"/>
+<circle cx="379" cy="581" r="19" fill="#356AA0"/>
+<text x="379" y="589" class="step" text-anchor="middle">4</text>
+<text x="455" y="624" class="node" text-anchor="middle">DSHMode</text>
+<text x="455" y="657" class="small" text-anchor="middle">执行一道题</text>
+<rect x="350" y="790" width="210" height="110" rx="16" fill="#E9F5F1" stroke="#85B9AA" stroke-width="1.6"/>
+<text x="455" y="833" class="node" text-anchor="middle">MCP Server</text>
+<text x="455" y="872" class="small" text-anchor="middle">提供 recall 工具</text>
+<text x="720" y="405" class="body" text-anchor="start">脚本位于 AMB 仓库</text>
+<text x="720" y="445" class="tiny" text-anchor="start">使用 deepseek-harness/.venv 的 Python</text>
+<rect x="720" y="550" width="400" height="95" rx="16" fill="#FFFFFF" stroke="#B8A5D2" stroke-width="1.6"/>
+<circle cx="752" cy="582" r="19" fill="#79639B"/>
+<text x="752" y="590" class="step" text-anchor="middle">5</text>
+<text x="920" y="591" class="node" text-anchor="middle">run_dsh_sdk.py</text>
+<text x="920" y="625" class="small" text-anchor="middle">读取题目、模型配置、MCP 地址</text>
+<rect x="720" y="690" width="400" height="70" rx="16" fill="#F0EAF8" stroke="#B8A5D2" stroke-width="1.6"/>
+<text x="920" y="734" class="node" text-anchor="middle">DeepSeek Harness SDK</text>
+<text x="1300" y="405" class="body" text-anchor="start">Agent 在本进程执行</text>
+<text x="1300" y="445" class="small" text-anchor="start">由 SDK 启动已安装的 runtime</text>
+<rect x="1300" y="550" width="440" height="130" rx="16" fill="#FFFFFF" stroke="#85B9AA" stroke-width="1.6"/>
+<circle cx="1333" cy="582" r="19" fill="#158271"/>
+<text x="1333" y="590" class="step" text-anchor="middle">6</text>
+<text x="1520" y="603" class="node" text-anchor="middle">Agent 执行循环</text>
+<text x="1520" y="647" class="small" text-anchor="middle">模型决定：调用工具，或给出最终回答</text>
+<rect x="1300" y="790" width="440" height="110" rx="16" fill="#E9F5F1" stroke="#85B9AA" stroke-width="1.6"/>
+<text x="1520" y="833" class="node" text-anchor="middle">MCP Client</text>
+<text x="1520" y="872" class="small" text-anchor="middle">将 recall 请求发送给 AMB</text>
+<rect x="100" y="980" width="460" height="80" rx="16" fill="#EAF0F7" stroke="#A7B9CD" stroke-width="1.6"/>
+<text x="330" y="1014" class="node" text-anchor="middle">DSHMode 接收结果 → Runner</text>
+<text x="330" y="1045" class="small" text-anchor="middle">保存回答与执行记录</text>
+<rect x="720" y="980" width="400" height="80" rx="16" fill="#F0EAF8" stroke="#B8A5D2" stroke-width="1.6"/>
+<text x="920" y="1014" class="node" text-anchor="middle">SDK 收集结果</text>
+<text x="920" y="1045" class="small" text-anchor="middle">脚本经 stdout 输出 JSON</text>
+<path d="M 480 260 V 380" fill="none" stroke="#356AA0" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#blue)"/>
+<rect x="466.0" y="267" width="120" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="526" y="292" class="edge" text-anchor="middle" style="fill:#19344F">启动 AMB</text>
+<path d="M 205 490 V 550" fill="none" stroke="#356AA0" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#blue)"/>
+<rect x="160.0" y="506" width="90" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="205" y="531" class="edge" text-anchor="middle" style="fill:#19344F">ingest</text>
+<path d="M 455 490 V 550" fill="none" stroke="#356AA0" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#blue)"/>
+<rect x="402.5" y="506" width="105" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="455" y="531" class="edge" text-anchor="middle" style="fill:#19344F">逐题执行</text>
+<path d="M 560 598 H 720" fill="none" stroke="#356AA0" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#blue)"/>
+<rect x="582.5" y="540" width="115" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="640" y="565" class="edge" text-anchor="middle" style="fill:#19344F">启动脚本</text>
+<text x="640" y="634" class="tiny" text-anchor="middle">stdin JSON</text>
+<path d="M 920 645 V 690" fill="none" stroke="#356AA0" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#blue)"/>
+<path d="M 1120 725 H 1215 V 615 H 1300" fill="none" stroke="#356AA0" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#blue)"/>
+<rect x="1156.0" y="680" width="118" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="1215" y="705" class="edge" text-anchor="middle" style="fill:#19344F">启动 DSH</text>
+<text x="1215" y="747" class="tiny" text-anchor="middle">提交题目</text>
+<path d="M 455 680 V 790" fill="none" stroke="#356AA0" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#blue)"/>
+<rect x="360.0" y="720" width="190" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="455" y="745" class="edge" text-anchor="middle" style="fill:#19344F">启动 MCP Server</text>
+<path d="M 1690 550 V 260" fill="none" stroke="#356AA0" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#blue)" marker-start="url(#blue)"/>
+<rect x="1596.0" y="469" width="188" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="1690" y="494" class="edge" text-anchor="middle" style="fill:#19344F">模型请求 / 响应</text>
+<path d="M 1520 680 V 790" fill="none" stroke="#158271" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#green)" marker-start="url(#green)"/>
+<rect x="1402.5" y="720" width="235" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="1520" y="745" class="edge" text-anchor="middle" style="fill:#116D5F">调用工具 / 返回结果</text>
+<path d="M 1300 824 H 560" fill="none" stroke="#158271" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#green)"/>
+<rect x="735.0" y="788" width="390" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="930" y="813" class="edge" text-anchor="middle" style="fill:#116D5F">⑦ MCP / HTTP：recall(query, k)</text>
+<path d="M 560 874 H 1300" fill="none" stroke="#158271" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#green)"/>
+<rect x="685.0" y="891" width="490" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="930" y="916" class="edge" text-anchor="middle" style="fill:#116D5F">⑧ 记忆文本 → 作为工具结果进入模型上下文</text>
+<path d="M 350 845 H 205 V 680" fill="none" stroke="#158271" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#green)" marker-start="url(#green)"/>
+<rect x="140.0" y="710" width="130" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="205" y="735" class="edge" text-anchor="middle" style="fill:#116D5F">retrieve()</text>
+<text x="205" y="771" class="tiny" text-anchor="middle">查询当前 memory</text>
+<path d="M 1740 640 H 1805 V 1020 H 1120" fill="none" stroke="#63758A" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#gray)" stroke-dasharray="9 7"/>
+<rect x="1320.0" y="980" width="290" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="1465" y="1005" class="edge" text-anchor="middle" style="fill:#52697E">⑨ 最终回答＋执行记录</text>
+<path d="M 720 1020 H 560" fill="none" stroke="#63758A" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#gray)" stroke-dasharray="9 7"/>
+<rect x="582.5" y="980" width="115" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="640" y="1005" class="edge" text-anchor="middle" style="fill:#52697E">返回 JSON</text>
+</g></svg>

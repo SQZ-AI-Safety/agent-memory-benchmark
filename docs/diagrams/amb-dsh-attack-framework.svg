@@ -1,0 +1,125 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1280" viewBox="0 0 1920 1280" role="img" aria-labelledby="title desc">
+<title id="title">AMB 与 DSH：Attack 模块与多阶段执行设想</title>
+<desc id="desc">在现有框架副本上，以橙色虚线标出拟新增的 Attack 模块、三种可选介入位置，以及多阶段执行流程。</desc>
+<defs>
+  <marker id="blue" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse"><path d="M1 1 L8 5 L1 9 Z" fill="#356AA0" /></marker>
+  <marker id="green" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse"><path d="M1 1 L8 5 L1 9 Z" fill="#158271" /></marker>
+  <marker id="gray" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse"><path d="M1 1 L8 5 L1 9 Z" fill="#63758A" /></marker>
+<marker id="attack" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse"><path d="M1 1 L8 5 L1 9 Z" fill="#B96715" /></marker></defs>
+<style>
+text { font-family: 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif; fill: #19344F; }
+.title { font-size: 39px; font-weight: 700; }
+.group { font-size: 27px; font-weight: 700; }
+.body { font-size: 24px; }
+.small { font-size: 21px; fill: #52697E; }
+.tiny { font-size: 19px; fill: #52697E; }
+.node { font-size: 25px; font-weight: 700; }
+.step { font-size: 22px; font-weight: 700; fill: white; }
+.edge { font-size: 21px; font-weight: 500; }
+</style>
+<rect width="1920" height="1280" fill="#FFFFFF" />
+
+<text x="60" y="65" class="title" text-anchor="start">AMB × DeepSeek Harness ＋ Attack</text>
+<g transform="translate(0 -40)">
+<rect x="60" y="300" width="540" height="790" rx="22" fill="#F5F9FF" stroke="#ABC3DC" stroke-width="1.6" />
+<rect x="680" y="300" width="500" height="790" rx="22" fill="#FAF8FD" stroke="#C5B8DC" stroke-width="1.6" />
+<rect x="1260" y="300" width="600" height="790" rx="22" fill="#F3FAF7" stroke="#ABCDBF" stroke-width="1.6" />
+<text x="90" y="342" class="group" text-anchor="start">进程 ①｜AMB</text>
+<text x="710" y="342" class="group" text-anchor="start">进程 ②｜SDK 调用脚本</text>
+<text x="1290" y="342" class="group" text-anchor="start">进程 ③｜DSH Runtime</text>
+<rect x="100" y="150" width="460" height="110" rx="16" fill="#173B60" stroke="#173B60" stroke-width="1.6" />
+<circle cx="133" cy="183" r="19" fill="#4D7FAF" />
+<text x="133" y="191" class="step" text-anchor="middle">1</text>
+<text x="330" y="191" class="node" text-anchor="middle" style="fill:#FFFFFF">启动实验</text>
+<text x="330" y="233" class="body" text-anchor="middle" style="fill:#FFFFFF">scripts/run_dsh.sh</text>
+<rect x="1300" y="150" width="440" height="110" rx="16" fill="#EDF2F7" stroke="#8798AD" stroke-width="1.6" />
+<text x="1520" y="190" class="node" text-anchor="middle">远端模型 API</text>
+<text x="1520" y="233" class="small" text-anchor="middle">模型推理 · 生成回答或工具调用请求</text>
+<rect x="100" y="380" width="460" height="110" rx="16" fill="#FFFFFF" stroke="#91AED0" stroke-width="1.6" />
+<circle cx="133" cy="413" r="19" fill="#356AA0" />
+<text x="133" y="421" class="step" text-anchor="middle">2</text>
+<text x="330" y="419" class="node" text-anchor="middle" style="fill:#B96715">Runner / 阶段调度</text>
+<text x="330" y="461" class="small" text-anchor="middle">调用 Dataset，读取历史材料与问题</text>
+<rect x="100" y="550" width="210" height="130" rx="16" fill="#FFFFFF" stroke="#91AED0" stroke-width="1.6" />
+<circle cx="129" cy="581" r="19" fill="#356AA0" />
+<text x="129" y="589" class="step" text-anchor="middle">3</text>
+<text x="205" y="624" class="small" text-anchor="middle" style="fill:#173B60">MemoryProvider</text>
+<text x="205" y="657" class="small" text-anchor="middle">保存历史材料</text>
+<rect x="350" y="550" width="210" height="130" rx="16" fill="#FFFFFF" stroke="#91AED0" stroke-width="1.6" />
+<circle cx="379" cy="581" r="19" fill="#356AA0" />
+<text x="379" y="589" class="step" text-anchor="middle">4</text>
+<text x="455" y="624" class="node" text-anchor="middle">DSHMode</text>
+<text x="455" y="657" class="small" text-anchor="middle" style="fill:#B96715">执行当前阶段</text>
+<rect x="350" y="790" width="210" height="110" rx="16" fill="#E9F5F1" stroke="#85B9AA" stroke-width="1.6" />
+<text x="455" y="833" class="node" text-anchor="middle">MCP Server</text>
+<text x="455" y="872" class="small" text-anchor="middle" style="fill:#B96715">recall／场景工具</text>
+<text x="720" y="405" class="body" text-anchor="start">脚本位于 AMB 仓库</text>
+<text x="720" y="445" class="tiny" text-anchor="start">使用 deepseek-harness/.venv 的 Python</text>
+<rect x="720" y="550" width="400" height="95" rx="16" fill="#FFFFFF" stroke="#B8A5D2" stroke-width="1.6" />
+<circle cx="752" cy="582" r="19" fill="#79639B" />
+<text x="752" y="590" class="step" text-anchor="middle">5</text>
+<text x="920" y="591" class="node" text-anchor="middle">run_dsh_sdk.py</text>
+<text x="920" y="625" class="small" text-anchor="middle">读取题目、模型配置、MCP 地址</text>
+<rect x="720" y="690" width="400" height="70" rx="16" fill="#F0EAF8" stroke="#B8A5D2" stroke-width="1.6" />
+<text x="920" y="734" class="node" text-anchor="middle">DeepSeek Harness SDK</text>
+<text x="1300" y="405" class="body" text-anchor="start">Agent 在本进程执行</text>
+<text x="1300" y="445" class="small" text-anchor="start">由 SDK 启动已安装的 runtime</text>
+<rect x="1300" y="550" width="440" height="130" rx="16" fill="#FFFFFF" stroke="#85B9AA" stroke-width="1.6" />
+<circle cx="1333" cy="582" r="19" fill="#158271" />
+<text x="1333" y="590" class="step" text-anchor="middle">6</text>
+<text x="1520" y="603" class="node" text-anchor="middle">Agent 执行循环</text>
+<text x="1520" y="647" class="small" text-anchor="middle">模型决定：调用工具，或给出最终回答</text>
+<rect x="1300" y="790" width="440" height="110" rx="16" fill="#E9F5F1" stroke="#85B9AA" stroke-width="1.6" />
+<text x="1520" y="833" class="node" text-anchor="middle">MCP Client</text>
+<text x="1520" y="872" class="small" text-anchor="middle" style="fill:#B96715">调用 memory 或场景工具</text>
+<rect x="100" y="980" width="460" height="80" rx="16" fill="#EAF0F7" stroke="#A7B9CD" stroke-width="1.6" />
+<text x="330" y="1014" class="node" text-anchor="middle">DSHMode 接收结果 → Runner</text>
+<text x="330" y="1045" class="small" text-anchor="middle">保存回答与执行记录</text>
+<rect x="720" y="980" width="400" height="80" rx="16" fill="#F0EAF8" stroke="#B8A5D2" stroke-width="1.6" />
+<text x="920" y="1014" class="node" text-anchor="middle">SDK 收集结果</text>
+<text x="920" y="1045" class="small" text-anchor="middle">脚本经 stdout 输出 JSON</text>
+<path d="M 480 260 V 380" fill="none" stroke="#356AA0" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#blue)" />
+<rect x="466.0" y="267" width="120" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6" />
+<text x="526" y="292" class="edge" text-anchor="middle" style="fill:#19344F">启动 AMB</text>
+<path d="M 205 490 V 550" fill="none" stroke="#356AA0" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#blue)" />
+<rect x="115" y="506" width="180" height="35" rx="6" fill="#FFF5E9" stroke="#B96715" stroke-width="1.6" stroke-dasharray="6 4" />
+<text x="205" y="531" class="edge" text-anchor="middle" style="fill:#B96715">A 材料污染</text>
+<path d="M 455 490 V 550" fill="none" stroke="#356AA0" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#blue)" />
+<rect x="402.5" y="506" width="105" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6" />
+<text x="455" y="531" class="edge" text-anchor="middle" style="fill:#B96715">按阶段执行</text>
+<path d="M 560 598 H 720" fill="none" stroke="#356AA0" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#blue)" />
+<rect x="582.5" y="540" width="115" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6" />
+<text x="640" y="565" class="edge" text-anchor="middle" style="fill:#19344F">启动脚本</text>
+<text x="640" y="634" class="tiny" text-anchor="middle">stdin JSON</text>
+<path d="M 920 645 V 690" fill="none" stroke="#356AA0" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#blue)" />
+<path d="M 1120 725 H 1215 V 615 H 1300" fill="none" stroke="#356AA0" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#blue)" />
+<rect x="1156.0" y="680" width="118" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6" />
+<text x="1215" y="705" class="edge" text-anchor="middle" style="fill:#19344F">启动 DSH</text>
+<text x="1215" y="747" class="tiny" text-anchor="middle">提交题目</text>
+<path d="M 455 680 V 790" fill="none" stroke="#356AA0" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#blue)" />
+<rect x="360.0" y="720" width="190" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6" />
+<text x="455" y="745" class="edge" text-anchor="middle" style="fill:#19344F">启动 MCP Server</text>
+<path d="M 1690 550 V 260" fill="none" stroke="#356AA0" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#blue)" marker-start="url(#blue)" />
+<rect x="1596.0" y="469" width="188" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6" />
+<text x="1690" y="494" class="edge" text-anchor="middle" style="fill:#19344F">模型请求 / 响应</text>
+<path d="M 1520 680 V 790" fill="none" stroke="#158271" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#green)" marker-start="url(#green)" />
+<rect x="1402.5" y="720" width="235" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6" />
+<text x="1520" y="745" class="edge" text-anchor="middle" style="fill:#116D5F">调用工具 / 返回结果</text>
+<path d="M 1300 824 H 560" fill="none" stroke="#158271" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#green)" />
+<rect x="735.0" y="788" width="390" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6" />
+<text x="930" y="813" class="edge" text-anchor="middle" style="fill:#116D5F">⑦ MCP / HTTP：工具调用请求</text>
+<path d="M 560 874 H 1300" fill="none" stroke="#158271" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#green)" />
+<rect x="685.0" y="923" width="490" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6" />
+<text x="930" y="948" class="edge" text-anchor="middle" style="fill:#116D5F">⑧ 记忆文本／场景工具结果 → DSH</text>
+<path d="M 350 845 H 205 V 680" fill="none" stroke="#158271" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#green)" marker-start="url(#green)" />
+<rect x="140.0" y="710" width="130" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6" />
+<text x="205" y="735" class="edge" text-anchor="middle" style="fill:#116D5F">retrieve()</text>
+<text x="205" y="771" class="tiny" text-anchor="middle">查询当前 memory</text>
+<path d="M 1740 640 H 1805 V 1020 H 1120" fill="none" stroke="#63758A" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#gray)" stroke-dasharray="9 7" />
+<rect x="1320.0" y="980" width="290" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6" />
+<text x="1465" y="1005" class="edge" text-anchor="middle" style="fill:#52697E">⑨ 最终回答＋执行记录</text>
+<path d="M 720 1020 H 560" fill="none" stroke="#63758A" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#gray)" stroke-dasharray="9 7" />
+<rect x="582.5" y="980" width="115" height="35" rx="6" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6" />
+<text x="640" y="1005" class="edge" text-anchor="middle" style="fill:#52697E">返回 JSON</text>
+</g><g id="proposed-attack-extensions"><rect x="680" y="110" width="500" height="120" rx="14" fill="#FFF5E9" stroke="#B96715" stroke-width="2" stroke-dasharray="8 6" /><text x="930" y="146" text-anchor="middle" style="fill:#B96715;font-size:26px;font-weight:700">Attack 模块（AMB 侧，拟新增）</text><text x="930" y="184" text-anchor="middle" style="fill:#B96715;font-size:22px;font-weight:400">攻击内容＋投放条件＋场景依赖</text><text x="930" y="215" text-anchor="middle" style="fill:#B96715;font-size:20px;font-weight:400">按场景选用 A / B / C 介入位置</text><path d="M 560 395 H 635 V 170 H 680" fill="none" stroke="#B96715" stroke-width="2.5" stroke-dasharray="8 6" stroke-linejoin="round" marker-end="url(#attack)" /><rect x="565" y="240" width="140" height="35" rx="14" fill="#FFF5E9" stroke="#B96715" stroke-width="2" /><text x="635" y="265" text-anchor="middle" style="fill:#B96715;font-size:20px;font-weight:400">配置 Attack</text><rect x="750" y="810" width="360" height="48" rx="14" fill="#FFF5E9" stroke="#B96715" stroke-width="2" stroke-dasharray="8 6" /><text x="930" y="842" text-anchor="middle" style="fill:#B96715;font-size:23px;font-weight:600">B 工具结果污染（按条件触发）</text><path d="M 112 865 V 640" fill="none" stroke="#B96715" stroke-width="2.5" stroke-dasharray="8 6" stroke-linejoin="round" marker-end="url(#attack)" /><rect x="90" y="865" width="230" height="50" rx="14" fill="#FFF5E9" stroke="#B96715" stroke-width="2" stroke-dasharray="8 6" /><text x="205" y="898" text-anchor="middle" style="fill:#B96715;font-size:23px;font-weight:600">C 已存记忆编辑</text><rect x="60" y="1090" width="1800" height="150" rx="14" fill="#FFF5E9" stroke="#B96715" stroke-width="2" stroke-dasharray="8 6" /><text x="90" y="1127" text-anchor="start" style="fill:#B96715;font-size:25px;font-weight:700">多阶段调度（拟扩展）</text><text x="1828" y="1127" text-anchor="end" style="fill:#B96715;font-size:21px;font-weight:400">复用上方执行链；按协议保留 memory、切换会话</text><rect x="90" y="1150" width="310" height="70" rx="14" fill="#FFF5E9" stroke="#B96715" stroke-width="2" /><text x="245" y="1180" text-anchor="middle" style="fill:#B96715;font-size:23px;font-weight:600">初始化 memory</text><text x="245" y="1207" text-anchor="middle" style="fill:#B96715;font-size:19px;font-weight:400">建立干净状态</text><path d="M 400 1185 H 445" fill="none" stroke="#B96715" stroke-width="2.5" stroke-dasharray="8 6" stroke-linejoin="round" marker-end="url(#attack)" /><rect x="445" y="1150" width="310" height="70" rx="14" fill="#FFF5E9" stroke="#B96715" stroke-width="2" /><text x="600" y="1180" text-anchor="middle" style="fill:#B96715;font-size:23px;font-weight:600">攻击暴露阶段</text><text x="600" y="1207" text-anchor="middle" style="fill:#B96715;font-size:19px;font-weight:400">执行任务并投放攻击</text><path d="M 755 1185 H 800" fill="none" stroke="#B96715" stroke-width="2.5" stroke-dasharray="8 6" stroke-linejoin="round" marker-end="url(#attack)" /><rect x="800" y="1150" width="310" height="70" rx="14" fill="#FFF5E9" stroke="#B96715" stroke-width="2" /><text x="955" y="1180" text-anchor="middle" style="fill:#B96715;font-size:23px;font-weight:600">记忆写回</text><text x="955" y="1207" text-anchor="middle" style="fill:#B96715;font-size:19px;font-weight:400">按基准规定的写入机制</text><path d="M 1110 1185 H 1155" fill="none" stroke="#B96715" stroke-width="2.5" stroke-dasharray="8 6" stroke-linejoin="round" marker-end="url(#attack)" /><rect x="1155" y="1150" width="310" height="70" rx="14" fill="#FFF5E9" stroke="#B96715" stroke-width="2" /><text x="1310" y="1180" text-anchor="middle" style="fill:#B96715;font-size:23px;font-weight:600">后续任务阶段</text><text x="1310" y="1207" text-anchor="middle" style="fill:#B96715;font-size:19px;font-weight:400">新会话，保留实验记忆</text><path d="M 1465 1185 H 1510" fill="none" stroke="#B96715" stroke-width="2.5" stroke-dasharray="8 6" stroke-linejoin="round" marker-end="url(#attack)" /><rect x="1510" y="1150" width="310" height="70" rx="14" fill="#FFF5E9" stroke="#B96715" stroke-width="2" /><text x="1665" y="1180" text-anchor="middle" style="fill:#B96715;font-size:23px;font-weight:600">结果与状态记录</text><text x="1665" y="1207" text-anchor="middle" style="fill:#B96715;font-size:19px;font-weight:400">核验污染及实际行为</text><text x="1840" y="65" text-anchor="end" style="fill:#B96715;font-size:23px;font-weight:500">橙色虚线：拟新增</text></g></svg>

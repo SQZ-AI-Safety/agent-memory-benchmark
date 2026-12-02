@@ -54,11 +54,16 @@ def run(
     description: str = typer.Option(None, "--description", "-d", help="Optional description for this run (stored in the result JSON)"),
 ) -> None:
     """Run an evaluation on a single split (optionally filtered to a category)."""
-    no_llm = mode == "retrieval"  # search only: no answer model, no judge, no LLM key needed
-    if not no_llm:
+    # DSH uses an SDK in a separate environment and selects its own answer model.
+    external_llm = mode in ("retrieval", "dsh")
+    if not external_llm:
         _resolve_gemini_key()
 
     ds = get_dataset(dataset)
+
+    if mode == "dsh" and (ds.task_type not in ("open", "mcq") or skip_retrieval):
+        typer.echo("dsh supports open/mcq tasks with live MCP retrieval; --skip-retrieval is unsupported.", err=True)
+        raise typer.Exit(1)
 
     if split not in ds.splits:
         typer.echo(f"Error: unknown split '{split}'. Available: {', '.join(ds.splits)}", err=True)
@@ -68,7 +73,7 @@ def run(
         dataset=ds,
         split=split,
         memory=get_memory_provider(memory),
-        mode=get_mode(mode, llm=None if no_llm else get_answer_llm()),
+        mode=get_mode(mode, llm=None if external_llm else get_answer_llm()),
         category=category,
         query_limit=query_limit,
         query_id=query_id,

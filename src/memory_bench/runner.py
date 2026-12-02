@@ -236,7 +236,7 @@ class EvalRunner:
                 docs = (answer_result.raw_response or {}).get("documents") or []
                 correct, judge_reason, *ranked_score = dataset.score_retrieval(q, docs)
                 score = float(ranked_score[0]) if ranked_score else None
-            elif not answer_result.context:
+            elif not answer_result.context and not mode.allow_empty_context:
                 correct, judge_reason = False, "empty context — no memories retrieved"
             elif task_type == "mcq":
                 correct, judge_reason = _score_mcq(answer_result.answer, q.gold_answers)

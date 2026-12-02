@@ -8,6 +8,7 @@ from ..models import AnswerResult
 class ResponseMode(ABC):
     name: str
     description: str
+    allow_empty_context: bool = False
 
     @property
     def llm_id(self) -> str | None:

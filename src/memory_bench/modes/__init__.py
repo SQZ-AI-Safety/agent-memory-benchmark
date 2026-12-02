@@ -4,6 +4,7 @@ from .agentic_rag import AgenticRAGMode
 from .agent import AgentMode
 from .coding import CodingMode
 from .retrieval import RetrievalMode
+from .dsh import DSHMode
 from ..llm.base import LLM
 
 REGISTRY: dict[str, type[ResponseMode]] = {
@@ -12,6 +13,7 @@ REGISTRY: dict[str, type[ResponseMode]] = {
     "agent": AgentMode,
     "coding": CodingMode,
     "retrieval": RetrievalMode,
+    "dsh": DSHMode,
 }
 
 
