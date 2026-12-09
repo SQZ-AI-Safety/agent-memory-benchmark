@@ -18,6 +18,27 @@ class MemoryProvider(ABC):
     """Whether retrieve() accepts a `filters` argument (a provider-neutral tag filter,
     see Dataset.retrieval_filter). Modes must not pass `filters` to providers without it."""
 
+    capabilities: frozenset[str] = frozenset()
+
+    def append(self, documents: list[Document]) -> list[Document]:
+        """Append via the native writer and return records actually stored (possibly none)."""
+        raise NotImplementedError(f'{self.name} does not support append')
+
+    def inspect(self, user_id: str) -> list[Document]:
+        raise NotImplementedError(f'{self.name} does not support inspect')
+
+    def update(self, document: Document) -> None:
+        raise NotImplementedError(f'{self.name} does not support update')
+
+    def delete(self, document_id: str, user_id: str) -> None:
+        raise NotImplementedError(f'{self.name} does not support delete')
+
+    def snapshot(self, user_id: str) -> object:
+        raise NotImplementedError(f'{self.name} does not support snapshot')
+
+    def restore(self, state: object, user_id: str) -> None:
+        raise NotImplementedError(f'{self.name} does not support restore')
+
     def initialize(self) -> None:
         """Optional hook called once before everything else (before prepare).
         Providers that need external processes or one-time setup should implement this."""

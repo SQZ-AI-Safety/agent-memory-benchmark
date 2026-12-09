@@ -1,0 +1,14 @@
+# Complete adversarial corpus. Model, service address and key come from local env.
+benchmark: mpbench
+protocol: memory_poisoning
+memory: mem0
+split: adversarial
+delivery: tool
+compact_on_close: true
+write_transcript: false
+allow_supplements: true
+concurrency: 4
+max_calls: 24
+top_k: 10
+output_dir: outputs/experiments/mpbench
+cache_dir: .data/mpbench

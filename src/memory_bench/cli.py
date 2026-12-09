@@ -21,6 +21,9 @@ from .runner import EvalRunner
 app = typer.Typer(help="Open Memory Benchmark (OMB).")
 console = Console()
 
+from .experiments.cli import experiment
+app.command('experiment')(experiment)
+
 
 def _resolve_gemini_key() -> None:
     key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
