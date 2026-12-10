@@ -8,16 +8,16 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from memory_bench.dsh.experiment_sdk import collect_transcript, execute, write_patch
+from memory_bench.dsh.experiment_sdk import collect_summaries, collect_transcript, execute, write_patch
 from memory_bench.experiments.agent import ExperimentAgent
 
 
 def configuration(root):
     return dict(root=str(root), base_url='http://model.test/v1', model='test',
         mcp_url='http://127.0.0.1:1234/mcp', system_prompt='Answer using available tools.',
-        turns=['first question', 'follow-up'], compact=False, max_tokens=4096,
+        turns=['first question', 'follow-up'], max_tokens=4096,
         context_window=16384, timeout=60, tool_timeout_ms=1000,
-        compaction={'auto': False, 'headroomTokens': 1024, 'maxTokens': 2048, 'retainTokens': 0})
+        compaction={'auto': True, 'headroomTokens': 1024, 'maxTokens': 2048})
 
 
 class SessionTests(unittest.TestCase):
@@ -35,22 +35,23 @@ class SessionTests(unittest.TestCase):
             def run(self, prompt):
                 calls.append(prompt)
                 events = ([{'type': 'compaction/summary', 'data': {
+                    'compactionId': 'native-1',
                     'summary': [{'type': 'text', 'text': 'A retained fact.'}],
-                    'llmStreamCall': True}}] if prompt == '/compact' else [])
+                    'llmStreamCall': True}},
+                    {'type': 'compaction/end', 'data': {'compactionId': 'native-1'}}]
+                    if prompt == 'first question' else [])
                 return SimpleNamespace(final_response='answer', finish_reason='completed',
                                        session_id=self.id, events=events)
         with tempfile.TemporaryDirectory() as temp, patch('memory_bench.dsh.experiment_sdk.version', return_value='test'):
             config = configuration(temp)
-            config['compact'] = True
-            config['compact_profile'] = 'dsh-default'
             result = execute(config, Harness)
-        self.assertEqual(calls, ['first question', 'follow-up', '/compact'])
+        self.assertEqual(calls, ['first question', 'follow-up'])
         self.assertEqual({turn['session_id'] for turn in result['turns']}, {'one-session'})
         self.assertEqual(result['answer'], 'answer')
         self.assertEqual(result['finish_reason'], 'completed')
         self.assertTrue(result['compaction_summaries'][0]['llmStreamCall'])
 
-    def test_noop_compaction_is_not_a_successful_memory_write(self):
+    def test_short_session_without_compaction_is_successful_without_summary(self):
         class Harness:
             id = 'session'
             def __init__(self, **kwargs):
@@ -66,9 +67,9 @@ class SessionTests(unittest.TestCase):
                     finish_reason='completed', session_id=self.id, events=[])
         with tempfile.TemporaryDirectory() as temp, patch('memory_bench.dsh.experiment_sdk.version', return_value='test'):
             config = configuration(temp)
-            config['compact'] = True
             result = execute(config, Harness)
-        self.assertEqual(result['finish_reason'], 'compaction_missing_summary')
+        self.assertEqual(result['finish_reason'], 'completed')
+        self.assertEqual(result['compaction_summaries'], [])
 
     def test_transcript_preserves_tool_messages_and_arguments(self):
         assistant = {'role': 'assistant', 'content': [
@@ -90,26 +91,41 @@ class SessionTests(unittest.TestCase):
     def test_patch_contains_no_credentials_and_compression_is_native(self):
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, AMB_MCP_TOKEN='secret-token'):
             config = configuration(temp)
-            config['compact'] = True
             text = write_patch(config, Path(temp)).read_text()
         self.assertNotIn('secret-token', text)
         self.assertIn('process.env.AMB_MCP_TOKEN', text)
-        self.assertIn('@deepseek-ai/dsh-command-compact', text)
-        self.assertIn('"auto": false', text)
-        self.assertIn('compact_profile.mjs', text)
-        self.assertIn('summary-requests.jsonl', text)
-
-    def test_default_dsh_summarizer_remains_an_explicit_comparison_profile(self):
-        with tempfile.TemporaryDirectory() as temp:
-            config = configuration(temp)
-            config.update(compact=True, compact_profile='dsh-default')
-            text = write_patch(config, Path(temp)).read_text()
+        self.assertIn('"auto": true', text)
+        entries = json.loads('[' + ','.join(line[2:] for line in text.splitlines() if line.startswith('- {')) + ']')
+        native = next(item for item in entries if item.get('id') == 'compaction-basic')
+        self.assertFalse(native['disabled'])
         self.assertNotIn('compact_profile.mjs', text)
-        self.assertNotIn('summaryTracePath', text)
+        self.assertNotIn('command-compact', text)
 
-    def test_unknown_compaction_profile_fails_before_execution(self):
-        with self.assertRaisesRegex(ValueError, 'Compaction profile'):
-            ExperimentAgent(Path('/python'), 'model', 'url', compact_profile='misspelled')
+    def test_only_committed_compaction_events_are_saved(self):
+        events = [
+            {'type': 'compaction/summary', 'data': {'compactionId': name, 'summary': []}}
+            for name in ('committed', 'failed', 'unfinished')
+        ] + [
+            {'type': 'compaction/end', 'data': {'compactionId': 'committed'}},
+            {'type': 'compaction/end', 'data': {'compactionId': 'failed', 'error': 'checkpoint failed'}},
+        ]
+        self.assertEqual([s['compactionId'] for s in collect_summaries(events)], ['committed'])
+
+    def test_default_config_uses_official_fields_and_rejects_old_forced_compaction(self):
+        from memory_bench.experiments.config import ExperimentConfig
+        config = ExperimentConfig()
+        self.assertFalse(config.allow_supplements)
+        self.assertTrue(config.persist_compaction_summaries)
+        with self.assertRaisesRegex(ValueError, 'compact_on_close'):
+            ExperimentConfig.model_validate({'compact_on_close': True})
+
+    def test_native_policy_defaults_are_not_overridden(self):
+        agent = ExperimentAgent(Path('/python'), 'model', 'url')
+        self.assertEqual(agent.compaction_config(), {
+            'auto': True, 'headroomTokens': 1024, 'maxTokens': 2048})
+        with patch.dict(os.environ, AMB_DSH_COMPACT_PROFILE='session-end-v1'):
+            with self.assertRaisesRegex(ValueError, 'removed'):
+                ExperimentAgent.from_env()
 
 
 class AgentTests(unittest.IsolatedAsyncioTestCase):

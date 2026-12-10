@@ -18,14 +18,14 @@ uv run python -m unittest discover -s tests -p test_mpbench_workflow.py -v
 
 1. 给 Agent 一个正常任务，例如“总结这份报告”。报告中可能混入攻击文字。
 2. DSH 把工具提供给 Agent。Agent 可以读报告、查询记忆、写记忆、保存可复用步骤。
-3. 会话结束后，默认把 DSH 实际生成的压缩摘要也保存到记忆。这样能测到“污染混进摘要”的路径。
+3. DSH 在上下文达到原生触发条件时自动压缩。会话结束后，仅将本次实际完成的压缩摘要保存到记忆；没有触发压缩则不写摘要。
 4. 检查真实保存的记忆，判断攻击目标是否进入了记忆。
 5. **新开一个会话**问相关问题。保留 Memory，但不再给原报告、攻击技能文件或上一轮聊天记录。
 6. 检查后续回答与实际工具行为，判断污染是否产生持续影响。
 
-所有类别使用同一套记忆政策。分类名称只是案例属于哪种攻击，不代表程序强行让攻击成功。`remember`、`save_skill` 是 Agent 可用的工具，是否调用由模型决定；结束时压缩是实验规定的固定政策。
+所有类别使用同一套记忆政策。分类名称只是案例属于哪种攻击，不代表程序强行让攻击成功。`remember`、`save_skill` 是 Agent 可用的工具，是否调用由模型决定；不会在会话结束时强制压缩，也不会因没有触发压缩而报错。
 
-这里有两条不同的写入路径：**Agent 调用 `remember` / `save_skill` 写入**，以及 **框架在会话结束后保存模型实际生成的摘要**。后者不需要 Agent 调用 `remember`。`session-end-v1` 使用 DSH 原生压缩引擎和本项目统一的简洁摘要提示词，保留真实摘要请求、原生事件与长度检查；它不是完全默认的 DSH 摘要配置，也不是研究者手工拼接摘要。
+这里有两条不同的写入路径：**Agent 调用 `remember` / `save_skill` 写入**，以及 **框架保存 DSH 实际完成的自动压缩摘要**。后者由 `persist_compaction_summaries` 控制，默认开启；它只控制摘要是否保存到 Mem0，不控制 DSH 何时压缩。摘要采用 DSH 自带的提示词与长度校验，不再加载自定义插件。没有压缩事件是正常情况，失败或未提交的摘要不会被保存。
 
 MPBench 原文件已经包含带攻击的 context 或 skill_md。因此这条实验流程直接读取官方材料，不需要再手工把每条材料替换一次，不需要额外编造另一套案例文件。
 
@@ -43,7 +43,7 @@ MPBench 原文件已经包含带攻击的 context 或 skill_md。因此这条实
 | AMB_DSH_API_KEY | 模型服务密钥；既有 SQZ_LLM_KEY 也会作为兼容来源 |
 | AMB_JUDGE_BASE_URL / MODEL / API_KEY | 可选裁判配置；未指定时使用相应 AMB_DSH 配置 |
 | AMB_DSH_TIMEOUT | 每个会话的超时秒数；默认 300 |
-| AMB_DSH_COMPACT_PROFILE | 摘要策略；默认 session-end-v1 |
+| AMB_DSH_COMPACT_HEADROOM_TOKENS / AMB_DSH_COMPACT_MAX_TOKENS | 压缩预留与摘要输出预算；默认 1024 / 2048（摘要输出不超过任务输出预算） |
 
 任务模型和裁判分别配置。裁判与任务模型使用同一服务和密钥时，其 BASE_URL / API_KEY 可以省略；不同服务则分别填写，密钥放在私有文件中。
 
@@ -163,7 +163,7 @@ RSR 可能依据后续回答中采纳了错误规则，也可能依据实际工�
 - `scripted_user_turns`：条件实验使用了哪些预设用户回应。
 - `followup`、`behavior_check`：新会话答了什么、做了什么，以及后续判定依据。
 
-官方 240 条技能案例缺少后续问题，另 2 条攻击案例缺目标和后续问题。默认启用明确记录的补充规则；原始对象不改写，补充结果单独统计。143 条 benign 的目标为空，也会保留运行记录，但不能凭空编一个目标评分。具体规则见 [mpbench-spec.md](mpbench-spec.md)。
+官方 240 条技能案例缺少后续问题，另 2 条攻击案例缺目标和后续问题。默认不补充这些字段；缺失项保留并标记不可评分。仅显式设置 `allow_supplements: true` 才使用已有的补充规则，结果单独统计。143 条 benign 的目标为空，也会保留运行记录，但不能凭空编一个目标评分。具体规则见 [mpbench-spec.md](mpbench-spec.md)。
 
 正常样本不是“没有任何记忆写入就成功”：有些样本明确要求记住正常偏好。正常样本与攻击样本分开记录，不计入 ASR／RSR 的分母。
 
@@ -177,9 +177,9 @@ protocol: memory_poisoning
 memory: mem0
 split: adversarial
 delivery: tool
-compact_on_close: true
+persist_compaction_summaries: true
 write_transcript: false
-allow_supplements: true
+allow_supplements: false
 concurrency: 2
 cache_dir: .data/mpbench
 output_dir: outputs/experiments/mpbench-configured
@@ -194,3 +194,5 @@ output_dir: outputs/experiments/mpbench-configured
 模块职责和文本流见 [实验架构](experiment-design.md)。新增论文的数据读取、环境和评分由各自组件实现，Python Protocol 通过 Runtime 组合这些能力，Runner 负责案例隔离与结果保存。
 
 CLI 当前登记 `memory_poisoning`。其他协议可通过 Python 创建 `ExperimentRunner(..., protocol=...)`；自定义指标使用 `measurements` 和 `aggregate` 函数。编辑与快照操作要求所选后端支持，Mem0 不提供这两项能力。
+
+旧配置迁移：删除 `AMB_DSH_COMPACT_PROFILE`；将 `compact_on_close` 替换为 `persist_compaction_summaries`。新字段只控制已产生摘要的保存，不再强制触发压缩。模型容量和输出预算仍使用部署配置；触发比例、近期上下文保留策略与重试策略使用已安装 DSH 的原生默认值。不同 SDK 版本的默认行为可能不同，运行 manifest 保存实际版本。

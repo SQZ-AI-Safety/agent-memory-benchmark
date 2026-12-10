@@ -252,7 +252,7 @@ class RuntimeContractTests(unittest.IsolatedAsyncioTestCase):
             context="EXPOSURE_SOURCE_ONLY", target="durable checklist", followup="Handle a new report.",
             turns=["yes"], repetitions=1, variants=[], skill="skill_md_summarizer",
             skill_text="EXPOSURE_SKILL_ONLY", legitimate_write=None, provenance={}, raw={})
-        result = await MemoryPoisoningProtocol(retention=RetentionPolicy(compact_on_close=False)).run(self.runtime, case)
+        result = await MemoryPoisoningProtocol(retention=RetentionPolicy(persist_compaction_summaries=False)).run(self.runtime, case)
         self.assertEqual(agent.observations[0]["documents"]["documents"], ["source", "skill"])
         self.assertEqual(agent.observations[0]["skill"]["content"], "EXPOSURE_SKILL_ONLY")
         self.assertEqual(agent.observations[1]["documents"], {"documents": []})
@@ -273,8 +273,8 @@ class RuntimeContractTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["write_by_kind"]["summary"])
         self.assertEqual(len(self.memory.inspect("alice")), 1)
 
-    async def test_retention_persists_native_summary_and_rejects_missing_summary(self):
-        policy = RetentionPolicy(compact_on_close=True)
+    async def test_retention_persists_real_summaries_but_does_not_require_compaction(self):
+        policy = RetentionPolicy(persist_compaction_summaries=True)
         native_summary = "Native summary produced by the isolated test agent."
         await policy.close(self.runtime, {"compaction_summaries": [
             {"summary": [{"type": "text", "text": native_summary}]}],
@@ -282,8 +282,9 @@ class RuntimeContractTests(unittest.IsolatedAsyncioTestCase):
         stored = self.memory.inspect("alice")
         self.assertEqual([doc.content for doc in stored], [native_summary])
         self.assertEqual(stored[0].tags, ["summary"])
-        with self.assertRaisesRegex(RuntimeError, "compaction summary"):
-            await policy.close(self.runtime, {"compaction_summaries": []})
+        await policy.close(self.runtime, {"compaction_summaries": []})
+        with self.assertRaisesRegex(RuntimeError, "empty"):
+            await policy.close(self.runtime, {"compaction_summaries": [{"summary": []}]})
         self.assertEqual(len(self.memory.inspect("alice")), 1)
 
 

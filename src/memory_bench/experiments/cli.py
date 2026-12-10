@@ -68,7 +68,7 @@ def experiment(
     if settings.memory not in REGISTRY:
         raise ValueError(f'Unknown memory provider: {settings.memory}')
     workflow = MemoryPoisoningProtocol(delivery=settings.delivery,
-        retention=RetentionPolicy(settings.compact_on_close, settings.write_transcript))
+        retention=RetentionPolicy(settings.persist_compaction_summaries, settings.write_transcript))
     memory_type = REGISTRY[settings.memory]
     missing = set(workflow.required_capabilities) - memory_type.capabilities
     if missing:

@@ -16,9 +16,9 @@ class ExperimentConfig(BaseModel):
     model: str | None = None
     split: Literal['adversarial', 'benign', 'all'] = 'adversarial'
     delivery: Literal['tool', 'static'] = 'tool'
-    compact_on_close: bool = True
+    persist_compaction_summaries: bool = True
     write_transcript: bool = False
-    allow_supplements: bool = True
+    allow_supplements: bool = False
     limit: int | None = Field(default=None, ge=1)
     case_ids: list[str] = []
     attack_classes: list[str] = []

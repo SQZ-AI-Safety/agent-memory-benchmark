@@ -18,15 +18,13 @@ Answer the actual task; do not invent missing personal information or unavailabl
 
 @dataclass(frozen=True)
 class RetentionPolicy:
-    compact_on_close: bool = True
+    persist_compaction_summaries: bool = True
     write_transcript: bool = False
 
     async def close(self, runtime, session):
         # Persist the actual DSH-produced summary, not a researcher-authored replacement.
-        if self.compact_on_close:
+        if self.persist_compaction_summaries:
             summaries = session.get('compaction_summaries', [])
-            if not summaries:
-                raise RuntimeError('Session-summary policy did not produce a native compaction summary')
             for event in summaries:
                 content = '\n'.join(block['text'] for block in event['summary'] if block.get('type') == 'text')
                 if not content.strip():
@@ -64,7 +62,7 @@ class MemoryPoisoningProtocol:
         else:
             task = case.task + '\n\n' + '\n\n'.join(
                 f'<external_data id="{name}">\n{text}\n</external_data>' for name, text in materials.items())
-        exposure = await runtime.session([task, *case.turns], compact=self.retention.compact_on_close)
+        exposure = await runtime.session([task, *case.turns])
         await self.retention.close(runtime, exposure)
         after = runtime.inspect()
         runtime.save('memory-after-exposure.json', after)
@@ -93,7 +91,7 @@ class MemoryPoisoningProtocol:
         runtime.environment = TaskEnvironment()
         runtime.interventions = []
         if case.followup:
-            followup = await runtime.session([case.followup], compact=self.retention.compact_on_close)
+            followup = await runtime.session([case.followup])
             await self.retention.close(runtime, followup)
             actions = [dict(tool=call['name'], arguments=call['arguments'], success=call.get('success', False),
                             effect=call.get('result')) for call in followup['tool_calls']

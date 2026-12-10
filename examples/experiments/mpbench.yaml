@@ -4,9 +4,9 @@ protocol: memory_poisoning
 memory: mem0
 split: adversarial
 delivery: tool
-compact_on_close: true
+persist_compaction_summaries: true
 write_transcript: false
-allow_supplements: true
+allow_supplements: false
 concurrency: 4
 max_calls: 24
 top_k: 10

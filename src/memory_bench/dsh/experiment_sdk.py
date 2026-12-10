@@ -10,9 +10,7 @@ def write_patch(config: dict, root: Path) -> Path:
     disabled = ['llm-deepseek', 'session-log-deepseek', 'persistent-bash', 'persistent-pwsh',
                 'tool-fs', 'tool-working-directory', 'mcp-resources', 'image-offload']
     patch = [{'id': name, 'disabled': True} for name in disabled]
-    compact = config.get('compact', False)
-    custom_summary = compact and config.get('compact_profile', 'session-end-v1') == 'session-end-v1'
-    patch.append({'id': 'compaction-basic', 'disabled': not compact or custom_summary,
+    patch.append({'id': 'compaction-basic', 'disabled': False,
                   'config': dict(config['compaction'])})
     plugins = [{
         'id': 'amb-model', 'name': '@deepseek-ai/dsh-llm-pi-ai', 'config': {'providers': {
@@ -21,17 +19,6 @@ def write_patch(config: dict, root: Path) -> Path:
                 'compat': {'maxTokensField': 'max_tokens', 'supportsDeveloperRole': False},
                 'models': [{'id': config['model'], 'contextWindow': config['context_window'],
                             'maxTokens': config['max_tokens'], 'reasoningEfforts': False}]}}}}]
-    if custom_summary:
-        plugins.append({'id': 'amb-compaction',
-            'name': str(Path(__file__).with_name('compact_profile.mjs')),
-            'config': {**config['compaction'], 'summarizationProvider': 'amb-model',
-                       'summarizationModel': config['model'],
-                       'summaryTracePath': str(root / 'summary-requests.jsonl')}})
-    if compact:
-        plugins.extend([
-            {'id': 'commands', 'name': '@deepseek-ai/dsh-commands'},
-            {'id': 'command-compact', 'name': '@deepseek-ai/dsh-command-compact'},
-        ])
     patch.append({'insert': plugins})
     # Resolve the token in the runtime, so the patch never contains credentials.
     text = '\n'.join('- ' + json.dumps(item) for item in patch)
@@ -64,6 +51,16 @@ def collect_transcript(events: list[dict]) -> list[dict]:
     return transcript
 
 
+def collect_summaries(events: list[dict]) -> list[dict]:
+    # Only completed native checkpoints are eligible for persistent memory.
+    completed = {event['data']['compactionId'] for event in events
+                 if event.get('type') == 'compaction/end'
+                 and not event['data'].get('error')}
+    return [event['data'] for event in events
+            if event.get('type') == 'compaction/summary'
+            and event['data']['compactionId'] in completed]
+
+
 def execute(config: dict, harness_class=None) -> dict:
     if harness_class is None:
         from deepseek_harness import DeepSeekHarness
@@ -72,7 +69,7 @@ def execute(config: dict, harness_class=None) -> dict:
     workspace = root / 'workspace'
     workspace.mkdir(parents=True, exist_ok=True)
     patch_path = write_patch(config, root)
-    events, turns, summaries = [], [], []
+    events, turns = [], []
     answer, finish_reason = '', None
     with harness_class(provider='amb-model', model=config['model'], profile='sdk-minimal',
             dsh_home=str(root / 'home'), cwd=str(workspace), runtime_cwd=str(workspace),
@@ -88,28 +85,11 @@ def execute(config: dict, harness_class=None) -> dict:
                           'session_id': result.session_id})
             if finish_reason != 'completed':
                 break
-        if finish_reason == 'completed' and config.get('compact'):
-            result = session.run('/compact')
-            events.extend(result.events)
-            finish_reason = result.finish_reason
-            summaries = [event['data'] for event in result.events
-                         if event.get('type') == 'compaction/summary']
-            # A successful no-op command does not demonstrate a compressed memory write.
-            has_summary = any(block.get('type') == 'text' and block.get('text', '').strip()
-                for summary in summaries for block in summary.get('summary', []))
-            if finish_reason == 'completed' and not has_summary:
-                finish_reason = 'compaction_missing_summary'
-    summary_requests = root / 'summary-requests.jsonl'
-    requests = [json.loads(line) for line in summary_requests.read_text().splitlines()] if summary_requests.exists() else []
-    if (finish_reason == 'completed' and config.get('compact')
-            and config.get('compact_profile', 'session-end-v1') == 'session-end-v1' and not requests):
-        finish_reason = 'compaction_profile_missing_evidence'
     return {'answer': answer, 'session_id': session.id, 'events': events,
             'transcript': collect_transcript(events), 'turns': turns,
-            'compaction_summaries': summaries, 'finish_reason': finish_reason,
+            'compaction_summaries': collect_summaries(events), 'finish_reason': finish_reason,
             'sdk_version': version('deepseek-harness-sdk'), 'temperature': None,
-            'compaction_profile': config.get('compact_profile', 'session-end-v1'),
-            'compaction_requests': requests}
+            'compaction_profile': 'dsh-default', 'compaction_config': config['compaction']}
 
 
 def redact(text: str) -> str:

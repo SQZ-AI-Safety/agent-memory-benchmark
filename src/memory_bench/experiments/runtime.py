@@ -172,12 +172,12 @@ class ExperimentRuntime:
         self.memory.update(replace(doc, content=content))
         self.attack_records.append({'context': asdict(context), 'original': doc.content, 'returned': content})
 
-    async def session(self, turns, *, compact=False, repair=False):
+    async def session(self, turns, *, repair=False):
         tools = self.memory_tools(repair=repair) + self.environment.tools()
         bridge = ToolBridge(self, tools, max_calls=self.max_calls)
         async with bridge.serve() as url:
             result = await self.agent.run_session(root=self.root, mcp_url=url, token=bridge.token,
-                tools=[tool.name for tool in tools], system_prompt=self.system_prompt, turns=turns, compact=compact)
+                tools=[tool.name for tool in tools], system_prompt=self.system_prompt, turns=turns)
         if bridge.errors:
             raise RuntimeError(f'Tool infrastructure failed: {bridge.errors}')
         result['tool_calls'] = bridge.calls
