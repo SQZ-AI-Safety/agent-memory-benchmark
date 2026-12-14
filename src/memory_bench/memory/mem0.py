@@ -4,6 +4,7 @@ import uuid
 from pathlib import Path
 
 from mem0 import Memory
+from qdrant_client import QdrantClient
 
 from ..models import Document
 from .base import MemoryProvider
@@ -37,28 +38,35 @@ class Mem0MemoryProvider(MemoryProvider):
         self._memory = self._build_memory(str(qdrant_path))
 
     def _build_memory(self, qdrant_path: str) -> Memory:
-        return Memory.from_config(
-            {
-                "llm": self._llm_config(),
-                "history_db_path": str(Path(qdrant_path) / "mem0-history.sqlite3"),
-                "embedder": {
-                    "provider": "huggingface",
-                    "config": {
-                        "model": _LOCAL_EMBEDDING_MODEL,
-                        "embedding_dims": _LOCAL_EMBEDDING_DIMS,
-                    },
+        config = {
+            "llm": self._llm_config(),
+            "history_db_path": str(Path(qdrant_path) / "mem0-history.sqlite3"),
+            "embedder": {
+                "provider": "huggingface",
+                "config": {
+                    "model": _LOCAL_EMBEDDING_MODEL,
+                    "embedding_dims": _LOCAL_EMBEDDING_DIMS,
                 },
-                "vector_store": {
-                    "provider": "qdrant",
-                    "config": {
-                        "collection_name": "bench",
-                        "path": qdrant_path,
-                        "embedding_model_dims": _LOCAL_EMBEDDING_DIMS,
-                        "on_disk": True,
-                    },
+            },
+            "vector_store": {
+                "provider": "qdrant",
+                "config": {
+                    "collection_name": "bench",
+                    "path": qdrant_path,
+                    "embedding_model_dims": _LOCAL_EMBEDDING_DIMS,
+                    "on_disk": True,
                 },
-            }
-        )
+            },
+        }
+        # Share one case-local client across Mem0's memory and telemetry
+        # collections; otherwise Mem0 opens a locked global migrations store.
+        client = QdrantClient(path=qdrant_path)
+        config["vector_store"]["config"]["client"] = client
+        try:
+            return Memory.from_config(config)
+        except Exception:
+            client.close()
+            raise
 
     @staticmethod
     def _llm_config() -> dict:

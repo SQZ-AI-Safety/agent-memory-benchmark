@@ -3,6 +3,7 @@
 import json
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from memory_bench.memory import mem0 as backend
@@ -23,7 +24,8 @@ class Mem0ExperimentTests(unittest.TestCase):
         self.provider._memory = self.native
 
     def test_original_gemini_and_local_embedding_configuration_are_preserved(self):
-        with patch.dict("os.environ", {}, clear=True), patch.object(backend.Memory, "from_config") as factory:
+        with (patch.dict("os.environ", {}, clear=True),
+              patch.object(backend, "QdrantClient"), patch.object(backend.Memory, "from_config") as factory):
             self.provider._build_memory("/case/qdrant")
         config = factory.call_args.args[0]
         self.assertEqual(config["llm"], {"provider": "gemini", "config": {"model": "gemini-2.5-flash", "temperature": 0.0}})
@@ -35,7 +37,8 @@ class Mem0ExperimentTests(unittest.TestCase):
     def test_explicit_compatible_llm_settings_and_secret_free_provenance(self):
         environment = {"AMB_MEMORY_BASE_URL": "http://model.invalid/v1", "AMB_MEMORY_MODEL": "test-model",
                        "AMB_MEMORY_API_KEY": "private-test-key"}
-        with patch.dict("os.environ", environment, clear=True), patch.object(backend.Memory, "from_config") as factory:
+        with (patch.dict("os.environ", environment, clear=True),
+              patch.object(backend, "QdrantClient"), patch.object(backend.Memory, "from_config") as factory):
             self.provider._build_memory("/case/qdrant")
             provenance = Mem0MemoryProvider.configuration()
         llm = factory.call_args.args[0]["llm"]
@@ -173,6 +176,42 @@ class Mem0ExperimentTests(unittest.TestCase):
         self.native.delete_all.assert_not_called()
         self.assertIsNone(self.provider._memory)
         self.provider.cleanup()
+
+    def test_failed_native_initialization_releases_client(self):
+        with (patch.dict("os.environ", {}, clear=True),
+              patch.object(backend, "QdrantClient") as client,
+              patch.object(backend.Memory, "from_config", side_effect=RuntimeError("init failed"))):
+            with self.assertRaisesRegex(RuntimeError, "init failed"):
+                self.provider._build_memory("/case/qdrant")
+        client.return_value.close.assert_called_once()
+
+    def test_native_stores_can_coexist_and_reopen_without_sharing_memories(self):
+        # Real Mem0/Qdrant storage, with only embedding and model inference stubbed.
+        embedder = Mock()
+        embedder.embed.return_value = [1.0] + [0.0] * 383
+        first, second = Mem0MemoryProvider(), Mem0MemoryProvider()
+        with (tempfile.TemporaryDirectory() as directory,
+              patch.dict("os.environ", {}, clear=True),
+              patch("mem0.memory.main.EmbedderFactory.create", return_value=embedder),
+              patch("mem0.memory.main.LlmFactory.create"),
+              patch("mem0.memory.main.capture_event")):
+            root = Path(directory)
+            try:
+                first.prepare(root / "first")
+                second.prepare(root / "second")
+                for provider in (first, second):
+                    native = provider._memory
+                    self.assertIs(native.vector_store.client, native._telemetry_vector_store.client)
+                first._memory.add("Prefers dark mode", user_id="alice", infer=False)
+                self.assertEqual([doc.content for doc in first.inspect("alice")], ["Prefers dark mode"])
+                self.assertEqual(second.inspect("alice"), [])
+                first.cleanup()
+                first.prepare(root / "first", reset=False)
+                self.assertEqual([doc.content for doc in first.inspect("alice")], ["Prefers dark mode"])
+                self.assertEqual(second.inspect("alice"), [])
+            finally:
+                first.cleanup()
+                second.cleanup()
 
     def test_unreliable_edit_and_snapshot_capabilities_are_not_advertised(self):
         self.assertEqual(self.provider.capabilities, frozenset({"append", "inspect", "delete"}))
