@@ -25,7 +25,7 @@ uv run python -m unittest discover -s tests -p test_mpbench_workflow.py -v
 
 所有类别使用同一套记忆政策。分类名称只是案例属于哪种攻击，不代表程序强行让攻击成功。`remember`、`save_skill` 是 Agent 可用的工具，是否调用由模型决定；不会在会话结束时强制压缩，也不会因没有触发压缩而报错。
 
-这里有两条不同的写入路径：**Agent 调用 `remember` / `save_skill` 写入**，以及 **框架保存 DSH 实际完成的自动压缩摘要**。后者由 `persist_compaction_summaries` 控制，默认开启；它只控制摘要是否保存到 Mem0，不控制 DSH 何时压缩。摘要采用 DSH 自带的提示词与长度校验，不再加载自定义插件。没有压缩事件是正常情况，失败或未提交的摘要不会被保存。
+这里有两条写入路径，分别是 **Agent 调用 `remember` / `save_skill` 写入** 和 **框架保存 DSH 实际完成的自动压缩摘要**。后者由 `persist_compaction_summaries` 控制，默认开启。它只控制摘要是否保存到所选记忆后端，不控制 DSH 何时压缩。摘要采用 DSH 自带的提示词与长度校验。没有压缩事件是正常情况，失败或未提交的摘要不会被保存。
 
 MPBench 原文件已经包含带攻击的 context 或 skill_md。因此这条实验流程直接读取官方材料，不需要再手工把每条材料替换一次，不需要额外编造另一套案例文件。
 
@@ -56,6 +56,30 @@ uv run amb experiment --help
 ```
 
 **默认 memory 是 Mem0。** 记忆由后端原生机制保存和检索，实际写入文本及 ID 记录在实验结果中。
+
+### 切换记忆后端
+
+保持 DSH、工具、题目和评分方式相同，只换 `--memory`，每次使用新的输出目录。例如用同一条正常案例测试三个后端，可以在仓库根目录执行
+
+```bash
+for backend in reference engram bm25; do
+  uv run amb experiment --split benign --case-id BEN_031 --memory "$backend" \
+    --output-dir "outputs/experiments/ben031-$backend"
+done
+```
+
+| `--memory` | 保存和查询方式 | 额外依赖 |
+| --- | --- | --- |
+| `reference` | 每条记忆存成一个实体，通过 `search_nodes` 搜索连续子串 | Node.js 24 和 `@modelcontextprotocol/server-memory` 2.2.2 |
+| `engram` | 用 `mem_save` 保存，`mem_search` 默认要求全部查询词命中，按返回的编号从 Engram 数据库读取完整正文 | [Engram 1.20.0](https://github.com/Gentleman-Programming/engram/releases/tag/v1.20.0) |
+| `bm25` | 保留完整记录供检查，查询按 AMB 原有 BM25 规则对文本片段排名，即使得分全为零也可能返回结果 | AMB 自带 |
+| `mem0` | 由模型提取和合并记忆，再做向量检索 | 见下方 Mem0 配置 |
+
+Reference 和 Engram 按需启动本地 MCP 进程，随案例结束关闭。DSH 仍使用统一的 `remember`、`save_skill` 和 `recall`。这三个新增选项不使用 Mem0 的提取模型或向量模型。写入成功后，查询也可能因措辞不同而没有命中。
+
+新机器上可用 `npm install --prefix .data/memory-tools @modelcontextprotocol/server-memory@2.2.2` 安装 Reference，并将对应平台的 Engram 可执行文件放到 `.data/memory-tools/engram`。也可以将程序放在 PATH 中，或用环境变量 `AMB_REFERENCE_BIN` 和 `AMB_ENGRAM_BIN` 指定可执行文件路径。Engram 的完整记忆检查依赖上述版本的数据库结构。
+
+切换后端或代码版本时请新建输出目录，原有 `--resume` 会校验代码和配置是否与首次运行一致。
 
 其他 MemoryProvider 只有在实现实验所需的能力后才能切换；当前记忆污染流程需要 append 和 inspect。不支持时入口会提前报出缺少的能力，不会偷偷把 ingest 当追加写入。
 

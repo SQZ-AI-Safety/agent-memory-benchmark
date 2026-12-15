@@ -6,6 +6,7 @@ from .hindsight_knowledge import HindsightKnowledgeMemoryProvider
 from .hindsight_support import HindsightSupportKnowledgeProvider, HindsightSupportLinkedProvider, HindsightSupportMemoryProvider
 from .mastra import MastraMemoryProvider
 from .mastra_om import MastraOMMemoryProvider
+from .mcp_local import EngramMemoryProvider, ReferenceMemoryProvider
 from .mem0 import Mem0MemoryProvider
 from .mem0_cloud import Mem0CloudMemoryProvider
 from .hybrid_search import HybridSearchMemoryProvider
@@ -18,6 +19,8 @@ REGISTRY: dict[str, type[MemoryProvider]] = {
     "vanilla": NoMemoryProvider,
     "hindsight-coding": HsCodingProvider,
     "bm25": BM25MemoryProvider,
+    "reference": ReferenceMemoryProvider,
+    "engram": EngramMemoryProvider,
     "cognee": CogneeMemoryProvider,
     "hindsight": HindsightMemoryProvider,
     "hindsight-cloud": HindsightCloudMemoryProvider,
