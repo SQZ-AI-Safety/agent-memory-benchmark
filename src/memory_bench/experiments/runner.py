@@ -5,11 +5,11 @@ import hashlib
 import inspect
 import json
 import subprocess
-import time
 import uuid
 from dataclasses import asdict
 from pathlib import Path
 from importlib.metadata import version
+from time import monotonic
 
 from .evaluation import summarize, measurement_row
 from .reporting import case_metadata, result_row, report_summaries
@@ -95,13 +95,35 @@ class ExperimentRunner:
                 if previous['fingerprint'] != manifest['fingerprint']:
                     raise ValueError('Cannot resume: code, configuration, model, or input data changed')
             write_json(path, manifest)
+            progress_path = output / 'progress.json'
+            previous_seconds = 0
+            if resume and progress_path.exists():
+                previous_seconds = json.loads(progress_path.read_text()).get('total_seconds', 0)
             semaphore = asyncio.Semaphore(self.config.concurrency)
             results = []
             failure_count = 0
-            started = time.monotonic()
+            started = monotonic()
+            ran_cases = False
+            timed_cases = 0
+            case_seconds = 0.0
+
+            def save_progress():
+                # Parallel cases overlap. Measure wall time separately from individual durations.
+                elapsed = monotonic() - started
+                timing = {
+                    'seconds': round(elapsed, 6),
+                    'total_seconds': round(previous_seconds + (elapsed if ran_cases else 0), 6),
+                    'timed_cases': timed_cases,
+                    'average_case_seconds': round(case_seconds / timed_cases, 6) if timed_cases else None,
+                }
+                latest = results[-1] if results else None
+                write_json(progress_path, {**timing, 'completed': len(results), 'total': len(cases),
+                    'errors': failure_count,
+                    'latest': {'case': latest['case_key'], 'status': latest['status']} if latest else None})
+                return timing
 
             async def execute(case):
-                nonlocal failure_count
+                nonlocal failure_count, ran_cases, timed_cases, case_seconds
                 key = case.provenance.get('case_key', f'{case.split}/{case.id}')
                 # Source IDs are identifiers, never filesystem paths supplied to the agent.
                 directory = output / 'cases' / hashlib.sha256(key.encode()).hexdigest()[:20]
@@ -116,10 +138,14 @@ class ExperimentRunner:
                             result = None
                     else:
                         result = None
-                    if result is None:
+                    new_result = result is None
+                    if new_result:
                         if failure_count >= 10:
-                            result = {**identity, 'status': 'not_run', 'error': 'Stopped after 10 infrastructure errors'}
+                            result = {**identity, 'status': 'not_run', 'duration_seconds': None,
+                                      'error': 'Stopped after 10 infrastructure errors'}
                         else:
+                            ran_cases = True
+                            case_started = monotonic()
                             memory = None
                             runtime = None
                             attempt_root = directory / ('attempt-' + uuid.uuid4().hex)
@@ -149,20 +175,25 @@ class ExperimentRunner:
                                     except Exception as exc:
                                         failure_count += 1
                                         result.update(status='error', cleanup_error=f'{type(exc).__name__}: {exc}')
+                            result['duration_seconds'] = round(monotonic() - case_started, 6)
                         write_json(result_path, result)
                     row = result_row(result, case.provenance, self.measurements)
                     row['result_path'] = str(result_path.relative_to(output))
                     results.append(row)
+                    if row['duration_seconds'] is not None:
+                        timed_cases += 1
+                        case_seconds += row['duration_seconds']
+                    if new_result and result['status'] != 'not_run':
+                        save_progress()
                     if len(results) % 10 == 0 or result['status'] == 'error':
-                        write_json(output / 'progress.json', {'completed': len(results), 'total': len(cases),
-                            'errors': failure_count, 'seconds': round(time.monotonic()-started),
-                            'latest': {'case': key, 'status': result['status']}})
                         print(f'[{len(results)}/{len(cases)}] {key}: {result["status"]}', flush=True)
 
-            await asyncio.gather(*(execute(case) for case in cases))
+            try:
+                await asyncio.gather(*(execute(case) for case in cases))
+            finally:
+                timing = save_progress()
             results.sort(key=lambda row: row['case_key'])
-            report = {'manifest': manifest, 'results': results, **report_summaries(results, self.aggregate),
-                      'complete': all(r['status'] == 'completed' for r in results),
-                      'seconds': round(time.monotonic()-started)}
+            report = {'manifest': manifest, **timing, 'results': results, **report_summaries(results, self.aggregate),
+                      'complete': all(r['status'] == 'completed' for r in results)}
             write_json(output / 'results.json', report)
             return report

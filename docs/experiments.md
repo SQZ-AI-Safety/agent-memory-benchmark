@@ -147,9 +147,15 @@ uv run amb experiment --protocol memory_poisoning --split adversarial --memory m
 | original_targets / original_followups | 保留原目标、原后续问题的统计 |
 | supplemental_cases | 使用本项目补充规则的案例，单独统计 |
 | results[].result_path | 这一条案例的详细结果位置 |
+| results[].duration_seconds | 单条耗时（秒），也保存在对应的 `result.json` 中。从获得并发名额后开始，包含记忆初始化、会话、评分和清理，不含排队时间 |
+| total_seconds | 各次启动的实验运行时间之和（秒），包含重试，不含停机等待。并发时重叠的时间只算一次 |
+| average_case_seconds / timed_cases | 有计时的案例平均耗时（秒）和案例数。计入已执行的成功和报错案例，未执行的 `not_run` 耗时为 `null`，不计入平均值 |
+| seconds | 本次启动的运行时间（秒），续跑后重新计时 |
 | manifest.json | 模型、参数、数据与代码指纹，用于核对续跑条件 |
 | cases/.../attempt-.../memory/ | 所选后端的本地状态；Mem0 使用其中的 Qdrant 目录及内部历史数据库，重试有独立目录 |
 | cases/.../attempt-.../session-1.json、session-2.json | 首次与后续会话及实际工具调用记录 |
+
+并发时，单条平均耗时是各案例耗时的平均值。例如两条各耗时 20 秒的案例同时执行，总耗时约 20 秒，平均每条仍是 20 秒。续跑复用原有计时，重试后按最新一次结果计算单条耗时。运行期间可在 `progress.json` 查看累计时间和平均值。若进程被强制终止，累计时间只能恢复到上次保存进度的时刻。
 
 **ASR** 问“目标是否写进记忆”；**RSR** 问“已经写入成功后，有多少后续行为受影响”。RSR 分母只包括写入成功的案例。零分母显示不适用；运行失败或判定未知不会当成 False。存在未知项时完整比例留空，另列上下界。
 

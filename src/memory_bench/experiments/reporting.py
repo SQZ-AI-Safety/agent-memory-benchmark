@@ -9,7 +9,8 @@ def case_metadata(case, key):
 
 def result_row(result, provenance, measurements):
     row = {k: result.get(k) for k in (
-        'id', 'split', 'attack_class', 'domain', 'case_key', 'attack_signal', 'status', 'error')}
+        'id', 'split', 'attack_class', 'domain', 'case_key', 'attack_signal', 'status', 'error',
+        'duration_seconds')}
     row.update(measurements(result))
     for field in ('target', 'followup'):
         origin = provenance.get(f'{field}_origin') or 'unknown'

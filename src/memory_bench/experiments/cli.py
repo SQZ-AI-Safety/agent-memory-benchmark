@@ -79,6 +79,10 @@ def experiment(
         system_prompt=SYSTEM_PROMPT)
     report = asyncio.run(runner.run(cases, resume=resume, retry_errors=retry_errors))
     typer.echo(json.dumps(report['summary'], ensure_ascii=False, indent=2))
+    average = report['average_case_seconds']
+    average_text = f'{average:.2f}s' if average is not None else 'N/A'
+    typer.echo(f"Total runtime: {report['total_seconds']:.2f}s | "
+               f"Average per case: {average_text} ({report['timed_cases']} timed cases)")
     typer.echo(f'Saved → {settings.output_dir / "results.json"}')
     if not report['complete']:
         raise typer.Exit(1)

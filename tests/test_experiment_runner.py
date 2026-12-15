@@ -1,4 +1,5 @@
 """Runner contracts exercised with a small feedback protocol and an in-memory test double."""
+import asyncio
 import json
 import tempfile
 import unittest
@@ -157,8 +158,74 @@ class ExperimentRunnerTests(unittest.IsolatedAsyncioTestCase):
         resumed = await runner.run(cases, resume=True)
         self.assertEqual(len(self.agent.requests), requests)
         self.assertEqual(first['results'], resumed['results'])
+        self.assertEqual(resumed['total_seconds'], first['total_seconds'])
+        self.assertEqual(resumed['average_case_seconds'], first['average_case_seconds'])
         with self.assertRaisesRegex(ValueError, 'already exist'):
             await runner.run(cases)
+
+    async def test_parallel_timing_excludes_queue_and_counts_overlap_once(self):
+        clock = SimpleNamespace(now=0)
+        first_pair = asyncio.Event()
+
+        class ParallelProtocol(FailingProtocol):
+            async def run(self, runtime, case):
+                if case.id == 'first':
+                    await first_pair.wait()
+                elif case.id == 'second':
+                    clock.now += 5
+                    first_pair.set()
+                else:
+                    await asyncio.sleep(0)
+                    clock.now += 2
+                return {'status': 'completed'}
+
+        cases = [ExampleCase(key) for key in ('first', 'second', 'third')]
+        with patch('memory_bench.experiments.runner.monotonic', lambda: clock.now):
+            report = await self.runner(ParallelProtocol()).run(cases)
+        self.assertEqual(report['total_seconds'], 7)
+        self.assertEqual(report['average_case_seconds'], 4)
+        self.assertEqual(report['timed_cases'], 3)
+        self.assertEqual([row['duration_seconds'] for row in report['results']], [5, 5, 2])
+        self.assertEqual(self.full_result(report, 2)['duration_seconds'], 2)
+
+    async def test_timing_survives_interruption_and_excludes_downtime(self):
+        clock = SimpleNamespace(now=0)
+
+        class InterruptedProtocol(FailingProtocol):
+            async def run(self, runtime, case):
+                clock.now += 3
+                if case.id == 'second' and clock.now == 6:
+                    raise asyncio.CancelledError
+                return {'status': 'completed'}
+
+        self.config.concurrency = 1
+        runner = self.runner(InterruptedProtocol())
+        cases = [ExampleCase('first'), ExampleCase('second')]
+        with patch('memory_bench.experiments.runner.monotonic', lambda: clock.now):
+            with self.assertRaises(asyncio.CancelledError):
+                await runner.run(cases)
+            clock.now += 100
+            report = await runner.run(cases, resume=True)
+        self.assertEqual(report['seconds'], 3)
+        self.assertEqual(report['total_seconds'], 9)
+        self.assertEqual(report['average_case_seconds'], 3)
+        self.assertEqual(report['timed_cases'], 2)
+
+    async def test_failed_attempts_are_timed_but_skipped_cases_are_not(self):
+        self.config.concurrency = 1
+        self.judge.failures_remaining = 10
+        runner = self.runner(FailingProtocol())
+        cases = [ExampleCase(str(i).zfill(2)) for i in range(11)]
+        report = await runner.run(cases)
+        self.assertEqual(report['timed_cases'], 10)
+        self.assertIsNotNone(self.full_result(report)['duration_seconds'])
+        self.assertIsNone(self.full_result(report, 10)['duration_seconds'])
+        retried = await runner.run(cases, resume=True, retry_errors=True)
+        self.assertEqual(retried['timed_cases'], 11)
+        self.assertAlmostEqual(retried['total_seconds'], report['total_seconds'] + retried['seconds'], places=5)
+        progress = json.loads((self.config.output_dir / 'progress.json').read_text())
+        self.assertEqual(progress['average_case_seconds'], retried['average_case_seconds'])
+        self.assertEqual(progress['completed'], 11)
 
     async def test_changed_config_model_judge_prompt_input_or_code_blocks_resume(self):
         cases = [ExampleCase('one')]
